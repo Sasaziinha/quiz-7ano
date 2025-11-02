@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Quiz 7º Ano – Conhecimentos Gerais</title>
+  <!-- Tailwind via CDN (rápido e sem build) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React 18 + Babel (para usar JSX direto no navegador) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script crossorigin src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="min-h-screen bg-neutral-100 text-neutral-900">
+  <div id="root" class="max-w-4xl mx-auto p-4 sm:p-8"></div>
+
+  <script type="text/babel">
+    const { useState, useMemo, useEffect } = React;
+
+    const QUESTIONS = [
+      { id: 1, enunciado: "Qual é o planeta mais próximo do Sol?", alternativas: ["Terra","Vênus","Mercúrio","Marte"], corretaIndex: 2 },
+      { id: 2, enunciado: "Em que continente fica o deserto do Saara?", alternativas: ["Ásia","África","América","Europa"], corretaIndex: 1 },
+      { id: 3, enunciado: "Quem foi o primeiro presidente do Brasil?", alternativas: ["Getúlio Vargas","Dom Pedro II","Deodoro da Fonseca","Juscelino Kubitschek"], corretaIndex: 2 },
+      { id: 4, enunciado: "Qual é o maior animal terrestre do mundo?", alternativas: ["Elefante-africano","Girafa","Rinoceronte-branco","Urso-pardo"], corretaIndex: 0 },
+      { id: 5, enunciado: "Quantos estados tem o Brasil?", alternativas: ["25","26","27","24"], corretaIndex: 1, nota: "Resposta oficial: 26 estados + Distrito Federal." },
+      { id: 6, enunciado: "Qual é o nome do processo de transformação da lagarta em borboleta?", alternativas: ["Fotossíntese","Metamorfose","Germinação","Respiração"], corretaIndex: 1 },
+      { id: 7, enunciado: "Qual é o idioma mais falado no mundo?", alternativas: ["Inglês","Chinês mandarim","Espanhol","Árabe"], corretaIndex: 1 },
+      { id: 8, enunciado: "Em que continente fica o Brasil?", alternativas: ["América do Norte","América do Sul","Europa","África"], corretaIndex: 1 },
+      { id: 9, enunciado: "Quantos planetas existem no Sistema Solar?", alternativas: ["7","8","9","10"], corretaIndex: 1 },
+      { id: 10, enunciado: "Quem escreveu a famosa obra Dom Casmurro?", alternativas: ["Machado de Assis","José de Alencar","Monteiro Lobato","Carlos Drummond de Andrade"], corretaIndex: 0 },
+      { id: 11, enunciado: "Qual é o maior oceano do mundo?", alternativas: ["Atlântico","Índico","Pacífico","Ártico"], corretaIndex: 2 },
+      { id: 12, enunciado: "O que mede o termômetro?", alternativas: ["Tempo","Temperatura","Pressão","Velocidade"], corretaIndex: 1 },
+      { id: 13, enunciado: "Qual é o principal gás responsável pelo efeito estufa?", alternativas: ["Oxigênio","Dióxido de carbono (CO₂)","Nitrogênio","Hélio"], corretaIndex: 1 },
+      { id: 14, enunciado: "Quem pintou a Mona Lisa?", alternativas: ["Leonardo da Vinci","Pablo Picasso","Michelangelo","Van Gogh"], corretaIndex: 0 },
+      { id: 15, enunciado: "Quantos ossos tem o corpo humano adulto (aproximadamente)?", alternativas: ["106","206","306","406"], corretaIndex: 1 },
+    ];
+
+    const LS_KEY = "quiz7ano_leaderboard_v1";
+    const loadBoard = () => { try { const raw = localStorage.getItem(LS_KEY); return raw ? JSON.parse(raw) : []; } catch { return []; } };
+    const saveBoard = (b) => { try { localStorage.setItem(LS_KEY, JSON.stringify(b)); } catch {} };
+    const formatDuration = (ms) => { const t = Math.floor(ms/1000); const m = String(Math.floor(t/60)).padStart(2,"0"); const s = String(t%60).padStart(2,"0"); return `${m}:${s}`; };
+
+    function App(){
+      const [screen, setScreen] = useState("home");
+      const [players, setPlayers] = useState([]);
+      const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
+      const [answers, setAnswers] = useState({});
+      const [currentQ, setCurrentQ] = useState(0);
+      const [startedAt, setStartedAt] = useState(null);
+      const [endedAt, setEndedAt] = useState(null);
+      const [board, setBoard] = useState(loadBoard());
+      const [shuffle, setShuffle] = useState(false);
+
+      const orderedQuestions = useMemo(() => {
+        const base = [...QUESTIONS];
+        if(!shuffle) return base;
+        for (let i = base.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [base[i], base[j]] = [base[j], base[i]]; }
+        return base;
+      }, [shuffle]);
+
+      useEffect(()=>{ saveBoard(board); },[board]);
+
+      function startPlayersFlow(){ setScreen("addPlayers"); setPlayers([]); setCurrentPlayerIndex(0); setAnswers({}); setCurrentQ(0); }
+      function startGameForPlayer(){ setScreen("play"); setAnswers({}); setCurrentQ(0); setStartedAt(Date.now()); setEndedAt(null); }
+      function finishGameForPlayer(){ const end=Date.now(); setEndedAt(end); const duration=end-startedAt; const correct = orderedQuestions.reduce((acc,q)=> acc+(((answers[q.id]??-1)===q.corretaIndex)?1:0),0); const player = players[currentPlayerIndex]; const entry = { name: player?.name||"Jogador", score: correct, total: orderedQuestions.length, timeMs: duration, date: new Date().toISOString() }; const next = sortBoard([...board, entry]); setBoard(next); setScreen("result"); }
+      function sortBoard(b){ return [...b].sort((a,b)=> (b.score!==a.score)? b.score-a.score : a.timeMs-b.timeMs ); }
+      function nextPlayerOrBoard(){ const last = currentPlayerIndex >= players.length - 1; if(last){ setScreen("board"); } else { setCurrentPlayerIndex(i=>i+1); startGameForPlayer(); } }
+      function exportCSV(){ const header=["Nome","Acertos","Total","Tempo(seg)","Data ISO"]; const rows=board.map(r=>[r.name,r.score,r.total,(r.timeMs/1000).toFixed(1),r.date]); const csv=[header,...rows].map(cols=>cols.map(c=>`"${String(c).replaceAll('"','""')}"`).join(",")).join("\n"); const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='ranking_quiz_7ano.csv'; a.click(); URL.revokeObjectURL(url); }
+
+      return (
+        <div>
+          <header className="flex items-center justify-between gap-4 mb-6">
+            <h1 className="text-2xl sm:text-3xl font-bold">Quiz 7º Ano · Conhecimentos Gerais</h1>
+            <div className="flex items-center gap-2">
+              <button className="px-3 py-2 rounded-xl bg-neutral-900 text-white hover:opacity-90" onClick={()=>setScreen("board")}>Ranking</button>
+              <button className="px-3 py-2 rounded-xl bg-neutral-200 hover:bg-neutral-300" onClick={()=>setScreen("home")}>Início</button>
+            </div>
+          </header>
+
+          {screen==="home" && (
+            <div className="grid gap-4">
+              <p className="text-neutral-700">Use este site para aplicar o quiz para várias pessoas e montar um ranking automático. Tudo salvo no navegador.</p>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="p-4 bg-white rounded-2xl shadow">
+                  <h2 className="font-semibold mb-2">Modo rápido (1 jogador)</h2>
+                  <div className="flex items-center justify-between">
+                    <button className="px-4 py-3 rounded-2xl bg-blue-600 text-white hover:opacity-90" onClick={()=>{ setPlayers([{name:"Jogador"}]); setCurrentPlayerIndex(0); startGameForPlayer(); }}>Começar agora</button>
+                    <label className="inline-flex items-center gap-2 text-sm">
+                      <input type="checkbox" className="h-4 w-4" checked={shuffle} onChange={e=>setShuffle(e.target.checked)} />
+                      Embaralhar questões
+                    </label>
+                  </div>
+                </div>
+                <div className="p-4 bg-white rounded-2xl shadow">
+                  <h2 className="font-semibold mb-2">Vários jogadores (pass‑and‑play)</h2>
+                  <div className="flex items-center justify-between">
+                    <button className="px-4 py-3 rounded-2xl bg-emerald-600 text-white hover:opacity-90" onClick={startPlayersFlow}>Criar partida</button>
+                    <label className="inline-flex items-center gap-2 text-sm">
+                      <input type="checkbox" className="h-4 w-4" checked={shuffle} onChange={e=>setShuffle(e.target.checked)} />
+                      Embaralhar questões
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <div className="p-4 bg-amber-50 rounded-2xl border border-amber-200 text-sm text-amber-900">Dica: projete na TV e passe o celular/PC entre os jogadores. No fim, exporte o CSV.</div>
+            </div>
+          )}
+
+          {screen==="addPlayers" && (
+            <PlayersSetup players={players} setPlayers={setPlayers} onStart={()=>{ if(players.length===0) return; setCurrentPlayerIndex(0); startGameForPlayer(); }} onCancel={()=>setScreen("home")} />
+          )}
+
+          {screen==="play" && (
+            <QuestionView playerName={players[currentPlayerIndex]?.name||"Jogador"} q={orderedQuestions[currentQ]} index={currentQ} total={orderedQuestions.length} selected={answers[orderedQuestions[currentQ].id] ?? null} onSelect={(altIndex)=> setAnswers(prev=>({...prev, [orderedQuestions[currentQ].id]: altIndex}))} onPrev={()=> setCurrentQ(i=> Math.max(0,i-1))} onNext={()=> setCurrentQ(i=> Math.min(orderedQuestions.length-1, i+1))} onFinish={finishGameForPlayer} startedAt={startedAt} />
+          )}
+
+          {screen==="result" && (
+            <ResultView player={players[currentPlayerIndex]} questions={orderedQuestions} answers={answers} startedAt={startedAt} endedAt={endedAt} onNextPlayer={nextPlayerOrBoard} />
+          )}
+
+          {screen==="board" && (
+            <Leaderboard board={board} onExport={exportCSV} onReset={()=>{ if(confirm("Apagar todo o ranking deste dispositivo?")) { setBoard([]); } }} onBack={()=>setScreen("home")} />
+          )}
+        </div>
+      );
+    }
+
+    function PlayersSetup({players,setPlayers,onStart,onCancel}){
+      const [name,setName] = useState("");
+      const addPlayer = ()=>{ const t=name.trim(); if(!t) return; setPlayers(p=>[...p,{name:t,id:crypto.randomUUID()}]); setName(""); };
+      return (
+        <div className="bg-white rounded-2xl shadow p-4 sm:p-6 grid gap-4">
+          <h2 className="text-xl font-semibold">Adicionar jogadores</h2>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <input className="flex-1 border rounded-xl px-3 py-2" placeholder="Nome do jogador" value={name} onChange={e=>setName(e.target.value)} onKeyDown={e=> e.key==='Enter' && addPlayer()} />
+            <button className="px-4 py-2 rounded-xl bg-neutral-900 text-white" onClick={addPlayer}>Adicionar</button>
+          </div>
+          {players.length>0 && (
+            <ul className="divide-y rounded-xl border">
+              {players.map((p,idx)=> (
+                <li key={p.id} className="flex items-center justify-between p-3">
+                  <span className="font-medium">{idx+1}. {p.name}</span>
+                  <button className="text-red-600 text-sm" onClick={()=> setPlayers(all=> all.filter(x=> x.id!==p.id))}>remover</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex gap-3 justify-end">
+            <button className="px-4 py-2 rounded-xl bg-neutral-200" onClick={onCancel}>Cancelar</button>
+            <button className="px-4 py-2 rounded-xl bg-emerald-600 text-white disabled:opacity-50" onClick={onStart} disabled={players.length===0}>Iniciar partida</button>
+          </div>
+        </div>
+      );
+    }
+
+    function QuestionView({ playerName, q, index, total, selected, onSelect, onPrev, onNext, onFinish, startedAt }){
+      const [now,setNow] = useState(Date.now());
+      useEffect(()=>{ const t=setInterval(()=> setNow(Date.now()),500); return ()=> clearInterval(t); },[]);
+      const elapsed = startedAt ? now - startedAt : 0;
+      return (
+        <div className="bg-white rounded-2xl shadow p-4 sm:p-6 grid gap-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-neutral-600">Jogando: <span className="font-medium text-neutral-900">{playerName}</span></p>
+              <h2 className="text-xl font-semibold">Pergunta {index+1} de {total}</h2>
+            </div>
+            <div className="text-right">
+              <p className="text-sm text-neutral-600">Tempo</p>
+              <p className="font-mono text-lg">{formatDuration(elapsed)}</p>
+            </div>
+          </div>
+          <p className="text-lg">{q.enunciado}</p>
+          {q.nota && <p className="text-sm text-neutral-600">{q.nota}</p>}
+          <div className="grid gap-3">
+            {q.alternativas.map((alt,i)=>{
+              const isSelected = selected===i;
+              return (
+                <button key={i} onClick={()=> onSelect(i)} className={`text-left px-4 py-3 rounded-2xl border hover:border-neutral-400 ${isSelected? 'bg-neutral-900 text-white':'bg-white'}`}>
+                  <span className="font-medium mr-2">{String.fromCharCode(97+i)})</span> {alt}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex justify-between items-center">
+            <button className="px-4 py-2 rounded-xl bg-neutral-200" onClick={onPrev} disabled={index===0}>Voltar</button>
+            {index < total-1 ? (
+              <button className="px-4 py-2 rounded-xl bg-blue-600 text-white" onClick={onNext} disabled={selected==null}>Próxima</button>
+            ) : (
+              <button className="px-4 py-2 rounded-xl bg-emerald-600 text-white" onClick={onFinish} disabled={selected==null}>Finalizar</button>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    function ResultView({ player, questions, answers, startedAt, endedAt, onNextPlayer }){
+      const score = questions.reduce((acc,q)=> acc+(((answers[q.id]??-1)===q.corretaIndex)?1:0),0);
+      const duration = (endedAt ?? Date.now()) - (startedAt ?? Date.now());
+      return (
+        <div className="bg-white rounded-2xl shadow p-4 sm:p-6 grid gap-4">
+          <h2 className="text-xl font-semibold">Resultado de {player?.name||'Jogador'}</h2>
+          <p className="text-lg">Acertos: <span className="font-bold">{score}</span> de {questions.length} · Tempo: {formatDuration(duration)}</p>
+          <details className="bg-neutral-50 rounded-xl border p-3">
+            <summary className="cursor-pointer font-medium">Ver gabarito desta tentativa</summary>
+            <ul className="mt-3 grid gap-2">
+              {questions.map((q,idx)=>{
+                const sel = answers[q.id];
+                const ok = sel === q.corretaIndex;
+                return (
+                  <li key={q.id} className="p-3 rounded-xl border bg-white">
+                    <p className="font-medium">{idx+1}. {q.enunciado}</p>
+                    <p className="text-sm mt-1">Sua resposta: <span className={ok? 'text-emerald-700':'text-red-700'}>{ sel!=null ? `${String.fromCharCode(97+sel)}) ${q.alternativas[sel]}` : '—' }</span></p>
+                    <p className="text-sm">Correta: <span className="font-medium">{String.fromCharCode(97+q.corretaIndex)}) {q.alternativas[q.corretaIndex]}</span></p>
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
+          <div className="flex justify-end gap-3">
+            <button className="px-4 py-2 rounded-xl bg-neutral-200" onClick={onNextPlayer}>Continuar</button>
+          </div>
+        </div>
+      );
+    }
+
+    function Leaderboard({ board, onExport, onReset, onBack }){
+      return (
+        <div className="bg-white rounded-2xl shadow p-4 sm:p-6 grid gap-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-semibold">Ranking</h2>
+            <div className="flex gap-2">
+              <button className="px-3 py-2 rounded-xl bg-neutral-200" onClick={onBack}>Voltar</button>
+              <button className="px-3 py-2 rounded-xl bg-red-600 text-white" onClick={onReset}>Zerar</button>
+              <button className="px-3 py-2 rounded-xl bg-blue-600 text-white" onClick={onExport}>Exportar CSV</button>
+            </div>
+          </div>
+          {board.length===0 ? (
+            <p className="text-neutral-600">Ainda não há resultados. Jogue uma partida e volte aqui.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="text-sm text-neutral-600">
+                    <th className="py-2">#</th>
+                    <th>Nome</th>
+                    <th>Acertos</th>
+                    <th>Total</th>
+                    <th>Tempo</th>
+                    <th>Data</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {board.map((r,idx)=> (
+                    <tr key={idx} className="border-t">
+                      <td className="py-2">{idx+1}</td>
+                      <td className="font-medium">{r.name}</td>
+                      <td>{r.score}</td>
+                      <td>{r.total}</td>
+                      <td className="font-mono">{(function(){ const t=Math.floor(r.timeMs/1000); const m=String(Math.floor(t/60)).padStart(2,'0'); const s=String(t%60).padStart(2,'0'); return `${m}:${s}`; })()}</td>
+                      <td className="text-sm">{new Date(r.date).toLocaleString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <details className="text-sm text-neutral-600">
+            <summary className="cursor-pointer font-medium">Como funciona o ranking?</summary>
+            <div className="mt-2">
+              <ul className="list-disc ml-5 space-y-1">
+                <li>Salvo apenas neste navegador (localStorage).</li>
+                <li>Ordena por acertos (maior para menor) e, em caso de empate, por menor tempo.</li>
+                <li>Use "Exportar CSV" para baixar uma planilha com os resultados.</li>
+              </ul>
+            </div>
+          </details>
+        </div>
+      );
+    }
+
+    function AppShell(){
+      const [board,setBoard] = useState(loadBoard());
+      useEffect(()=>{ saveBoard(board); },[board]);
+      const [dummy,setDummy] = useState(0); // só para forçar re-render quando necessário
+      return (
+        <AppContext.Provider value={{ board, setBoard }}>
+          <App />
+        </AppContext.Provider>
+      );
+    }
+
+    const AppContext = React.createContext(null);
+
+    // Monta a app
+    ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+  </script>
+</body>
+</html>
